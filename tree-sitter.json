@@ -1,0 +1,41 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "bento",
+      "camelcase": "Bento",
+      "title": "Bento",
+      "scope": "source.bento",
+      "file-types": [
+        "bento"
+      ],
+      "injection-regex": "^bento$",
+      "class-name": "TreeSitterBento"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "Bento shader language grammar",
+    "authors": [
+      {
+        "name": "mikastiv",
+        "url": ""
+      }
+    ],
+    "links": {
+      "repository": "https://github.com/mikastiv/tree-sitter-bento",
+      "funding": ""
+    }
+  },
+  "bindings": {
+    "c": false,
+    "go": false,
+    "java": false,
+    "node": false,
+    "python": false,
+    "rust": false,
+    "swift": false,
+    "zig": false
+  }
+}
