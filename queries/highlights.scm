@@ -30,7 +30,7 @@
 (memory_space) @keyword.storage.modifier
 (if_statement ["thread" "simdgroup" "workgroup"] @keyword.storage.modifier)
 (for_statement ["thread" "simdgroup" "workgroup"] @keyword.storage.modifier)
-(if_statement "const" @keyword.control.conditional)
+(if_statement "const" @keyword.control.conditional "if")
 (for_statement "const" @keyword.control.repeat)
 
 "self" @variable.builtin
@@ -51,17 +51,17 @@
 (using_declaration name: (identifier) @namespace)
 (module_declaration name: (qualified_identifier name: (identifier) @namespace))
 (import_declaration name: (qualified_identifier name: (identifier) @namespace))
-(using_declaration "module" name: (qualified_identifier name: (identifier) @namespace))
+(using_declaration name: (qualified_identifier name: (identifier) @namespace))
 
 (specialization_expression name: (identifier) @function)
 (specialization_expression name: (qualified_identifier name: (identifier) @function))
 
 [
-  (struct_declaration name: (identifier) @type)
-  (enum_declaration name: (identifier) @type)
-  (domain_declaration name: (identifier) @type)
-  (type_alias name: (identifier) @type)
-  (generic_parameter name: (identifier) @type)
+  (struct_declaration name: [(identifier) @type (qualified_identifier name: (identifier) @type)])
+  (enum_declaration name: [(identifier) @type (qualified_identifier name: (identifier) @type)])
+  (domain_declaration name: [(identifier) @type (qualified_identifier name: (identifier) @type)])
+  (type_alias name: [(identifier) @type (qualified_identifier name: (identifier) @type)])
+  (generic_parameter name: [(identifier) @type (qualified_identifier name: (identifier) @type)])
   (named_type name: (identifier) @type)
   (named_type name: (qualified_identifier name: (identifier) @type))
   (constructor_expression type: (identifier) @type)
@@ -82,37 +82,52 @@
   ["array" "table" "layer" "vector" "matrix" "image" "sampled" "texture"] @type.builtin)
 (reference_type space: (identifier) @type)
 
-(function_declaration name: (identifier) @function)
+(function_declaration name: [(identifier) @function (qualified_identifier name: (identifier) @function)])
 (function_declaration
-  name: (identifier) @function.method
-  parameters: (parameters . (parameter name: "self")))
+  name: [(identifier) @function.method (qualified_identifier name: (identifier) @function.method)]
+  parameters: (parameters . [(line_comment) (block_comment)]* . (parameter name: "self")))
 
-(parameter name: (identifier) @variable.parameter)
-(context_parameter name: (identifier) @variable.parameter)
-(value_parameter name: (identifier) @variable.parameter)
-(count_parameter name: (identifier) @variable.parameter)
+(parameter name: [(identifier) @variable.parameter (qualified_identifier name: (identifier) @variable.parameter)])
+(context_parameter name: [(identifier) @variable.parameter (qualified_identifier name: (identifier) @variable.parameter)])
+(value_parameter name: [(identifier) @variable.parameter (qualified_identifier name: (identifier) @variable.parameter)])
+(count_parameter name: [(identifier) @variable.parameter (qualified_identifier name: (identifier) @variable.parameter)])
 
-(constant_declaration name: (identifier) @constant)
-(field_declaration name: (identifier) @variable.other.member)
-(enumerator name: (identifier) @type.enum.variant)
+(constant_declaration name: [(identifier) @constant (qualified_identifier name: (identifier) @constant)])
+(if_statement name: [(identifier) @constant (qualified_identifier name: (identifier) @constant)])
+(for_clause name: [(identifier) @constant (qualified_identifier name: (identifier) @constant)])
+(field_declaration name: [(identifier) @variable.other.member (qualified_identifier name: (identifier) @variable.other.member)])
+(enumerator name: [(identifier) @type.enum.variant (qualified_identifier name: (identifier) @type.enum.variant)])
 
-(binding name: (identifier) @variable)
-(bit_binding name: (identifier) @variable)
-(for_in_clause name: (identifier) @variable)
+(binding name: [(identifier) @variable (qualified_identifier name: (identifier) @variable)])
+(bit_binding name: [(identifier) @variable (qualified_identifier name: (identifier) @variable)])
+(for_in_clause name: [(identifier) @variable (qualified_identifier name: (identifier) @variable)])
 
 ; Calls, member access, and attributes
 
 (member_expression member: [(identifier) (memory_space) (swizzle)] @variable.other.member)
+(member_expression member: (qualified_identifier name: (identifier) @variable.other.member))
 (call_expression function: (identifier) @function)
 (call_expression function: (qualified_identifier name: (identifier) @function))
 (call_expression
   function: (member_expression member: [(identifier) (memory_space)] @function.method))
-(selector name: (_) @type.enum.variant)
-(constructor_expression
-  type: [(identifier) (specialization_expression)]
-  (keyed_initializer key: (selector name: (_) @variable.other.member)))
+(call_expression
+  function: (member_expression member: (qualified_identifier name: (identifier) @function.method)))
 
-(attribute name: _ @attribute)
+(selector name: [(identifier) (memory_space)] @type.enum.variant)
+(selector name: (qualified_identifier name: (identifier) @type.enum.variant))
+; Collection keys can be enum variants. Only classify keys as fields when
+; the constructor has an explicit named type.
+(constructor_expression
+  type: [(identifier) (qualified_identifier) (specialization_expression)]
+  (keyed_initializer
+    key: (selector
+      name: [(identifier) @variable.other.member
+             (memory_space) @variable.other.member
+             (qualified_identifier name: (identifier) @variable.other.member)])))
+
+((attribute name: _ @attribute)
+  (#not-match? @attribute "::"))
+(attribute name: (qualified_identifier name: (identifier) @attribute))
 
 ((identifier) @variable.builtin
   (#eq? @variable.builtin "_"))

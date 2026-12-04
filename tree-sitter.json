@@ -10,6 +10,8 @@
         "bento"
       ],
       "injection-regex": "^bento$",
+      "highlights": "queries/highlights.scm",
+      "tags": "queries/tags.scm",
       "class-name": "TreeSitterBento"
     }
   ],

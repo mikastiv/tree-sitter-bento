@@ -145,10 +145,10 @@ export default grammar({
       field("type", $._binding_type),
     ),
     generic_parameters: $ => seq("[", commaList($.generic_parameter), "]"),
-    generic_parameter: $ => seq(field("name", $._name), optional(seq(":", field("type", $._type)))),
-    value_parameter: $ => seq("const", field("name", $._name), ":", field("type", $._type)),
+    generic_parameter: $ => seq(optional($._modifiers), field("name", $._name), optional(seq(":", field("type", $._type)))),
+    value_parameter: $ => seq("const", optional($._modifiers), field("name", $._name), ":", field("type", $._type)),
     with_clause: $ => seq("with", "(", commaList($.context_parameter), ")"),
-    context_parameter: $ => seq(optional(seq(field("name", $._name), ":")), field("type", $._type)),
+    context_parameter: $ => seq(optional(seq(optional($._modifiers), field("name", $._name), ":")), field("type", $._type)),
     requires_clause: $ => seq("requires", field("condition", $._header_expression)),
 
     _type: $ => choice(
@@ -254,7 +254,7 @@ export default grammar({
       $._postfix, ...Object.keys(operatorRules).map(name => $[name]),
     ),
     _postfix: $ => choice(
-      $._atom, $.constructor_expression, ...Object.keys(postfixRules).map(name => $[name]),
+      $._atom, $.bit_pack_expression, $.constructor_expression, ...Object.keys(postfixRules).map(name => $[name]),
     ),
     _header_expression: $ => choice($._header_conditional, alias($._header_range_expression, $.range_expression)),
     _header_conditional: $ => choice($._header_infix, alias($._header_conditional_expression, $.conditional_expression)),
@@ -264,7 +264,10 @@ export default grammar({
       $._header_postfix, ...Object.keys(operatorRules).map(name => alias($[`_header_${name}`], $[name])),
     ),
     _header_postfix: $ => choice(
-      $._atom, ...Object.keys(postfixRules).map(name => alias($[`_header_${name}`], $[name])),
+      $._atom,
+      alias($._header_bit_pack_expression, $.bit_pack_expression),
+      alias($._header_constructor_expression, $.constructor_expression),
+      ...Object.keys(postfixRules).map(name => alias($[`_header_${name}`], $[name])),
     ),
     ...Object.fromEntries(Object.entries(operatorRules).flatMap(([name, rule]) => [
       [name, $ => rule($._infix, $)],
@@ -276,7 +279,7 @@ export default grammar({
     ])),
     _atom: $ => choice(
       $._name, "self", $.specialization_expression, $.selector, $.parenthesized_expression,
-      $.bit_pack_expression, $.integer_literal, $.float_literal, $.string_literal, $.boolean_literal,
+      $.integer_literal, $.float_literal, $.string_literal, $.boolean_literal,
     ),
     specialization_expression: $ => prec.right(seq(
       field("name", $._name),
@@ -289,11 +292,16 @@ export default grammar({
     spread_expression: $ => seq("...", field("value", $._expression)),
     constructor_expression: $ => prec(14, seq(
       optional(field("type", choice($._name, $.specialization_expression, $.collection_type))),
-      "{", commaList(choice($._item, $.keyed_initializer)), "}",
+      $._constructor_body,
     )),
+    // A collection type can only start a constructor in expression position.
+    _header_constructor_expression: $ => prec(14, seq(field("type", $.collection_type), $._constructor_body)),
+    _constructor_body: $ => seq("{", commaList(choice($._item, $.keyed_initializer)), "}"),
     keyed_initializer: $ => seq(field("key", $._expression), "=", field("value", $._expression)),
     bit_pack_expression: $ => seq("<", commaList1($.bit_field), ">"),
-    bit_field: $ => seq(field("value", $._header_postfix), ":", field("width", $._header_postfix)),
+    bit_field: $ => seq(field("value", $._postfix), ":", field("width", $._postfix)),
+    _header_bit_pack_expression: $ => seq("<", commaList1(alias($._header_bit_field, $.bit_field)), ">"),
+    _header_bit_field: $ => seq(field("value", $._header_postfix), ":", field("width", $._header_postfix)),
 
     _name: $ => choice($.identifier, $.qualified_identifier),
     identifier: _ => identifier,
@@ -305,7 +313,10 @@ export default grammar({
     _qualified_segment: $ => alias(token.immediate(identifier), $.identifier),
     swizzle: _ => /[01][01xyzwrgba]+/,
     integer_literal: _ => token(choice(
-      /[0-9][0-9_]*/, /0[xX][0-9a-fA-F_]+/, /0[bB][01_]+/, /0[oO][0-7_]+/,
+      /[0-9][0-9_]*/,
+      /0[xX]_*[0-9a-fA-F][0-9a-fA-F_]*/,
+      /0[bB]_*[01][01_]*/,
+      /0[oO]_*[0-7][0-7_]*/,
     )),
     float_literal: _ => token(choice(
       /[0-9][0-9_]*\.[0-9][0-9_]*([eE][+-]?[0-9][0-9_]*)?/,
