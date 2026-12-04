@@ -2012,6 +2012,10 @@
         {
           "type": "STRING",
           "value": "constant"
+        },
+        {
+          "type": "STRING",
+          "value": "immediate"
         }
       ]
     },

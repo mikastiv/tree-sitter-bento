@@ -6157,6 +6157,10 @@
     "named": false
   },
   {
+    "type": "immediate",
+    "named": false
+  },
+  {
     "type": "import",
     "named": false
   },

@@ -174,7 +174,7 @@ export default grammar({
     anonymous_struct_type: $ => seq("struct", $.struct_body),
     tuple_type: $ => seq("(", commaList($._type), ")"),
     _binding_type: $ => choice($._type, $.qualified_type, $.reference_type),
-    memory_space: _ => choice("thread", "workgroup", "storage", "constant"),
+    memory_space: _ => choice("thread", "workgroup", "storage", "constant", "immediate"),
     qualified_type: $ => seq(field("space", $.memory_space), field("type", $._type)),
     reference_type: $ => seq("&", field("space", choice($.memory_space, $._name)), field("type", $._type)),
 
