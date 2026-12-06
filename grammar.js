@@ -28,25 +28,29 @@ const binaryOperators = [
 
 const identifier = /[A-Za-z_][A-Za-z0-9_]*/;
 
-// A brace in an if, for, or requires header opens the body. Delimited
-// subexpressions (such as arguments and parenthesized expressions) can still
-// contain constructors.
-const operatorRules = {
-  binary_expression: (expr) => choice(
+/** @param {Rule} expr */
+function binaryExpression(expr) {
+  return choice(
     ...binaryOperators.map((operators, level) => prec.left(level + 3, seq(
       field("left", expr), field("operator", operators.length === 1 ? operators[0] : choice(...operators)), field("right", expr),
     ))),
     prec.right(11, seq(field("left", expr), field("operator", "**"), field("right", expr))),
-  ),
-  unary_expression: (expr) => choice(
+  );
+}
+
+/** @param {Rule} expr */
+function unaryExpression(expr) {
+  return choice(
     prec.right(5, seq(field("operator", choice("any", "all")), field("operand", expr))),
     prec.right(10, seq(field("operator", choice("-", "!", "~")), field("operand", expr))),
     prec.right(12, seq(field("operator", choice("&", "*")), field("operand", expr))),
-  ),
-  cast_expression: (expr, $) => prec.left(9, seq(
-    field("value", expr), "as", field("type", $._type),
-  )),
-};
+  );
+}
+
+/** @param {Rule} expr @param {Rule} type */
+function castExpression(expr, type) {
+  return prec.left(9, seq(field("value", expr), "as", field("type", type)));
+}
 
 /** @param {Rule} condition @param {Rule} expression */
 function conditional(condition, expression) {
@@ -66,15 +70,22 @@ function range(bound) {
   );
 }
 
-const postfixRules = {
-  call_expression: (expr, $) => prec(13, seq(field("function", expr), field("arguments", $.argument_list))),
-  index_expression: (expr, $) => prec(13, seq(
-    field("value", expr), "[", commaList($._item), "]",
-  )),
-  member_expression: (expr, $) => prec(13, seq(
+/** @param {Rule} expr @param {Rule} args */
+function callExpression(expr, args) {
+  return prec(13, seq(field("function", expr), field("arguments", args)));
+}
+
+/** @param {Rule} expr @param {Rule} item */
+function indexExpression(expr, item) {
+  return prec(13, seq(field("value", expr), "[", commaList(item), "]"));
+}
+
+/** @param {Rule} expr */
+function memberExpression(expr, $) {
+  return prec(13, seq(
     field("object", expr), ".", field("member", choice($._name, $.memory_space, $.swizzle)),
-  )),
-};
+  ));
+}
 
 export default grammar({
   name: "bento",
@@ -251,32 +262,45 @@ export default grammar({
     conditional_expression: $ => prec.right(2, conditional($._infix, $._expression)),
     range_expression: $ => prec.right(1, range($._conditional)),
     _infix: $ => choice(
-      $._postfix, ...Object.keys(operatorRules).map(name => $[name]),
+      $._postfix, $.binary_expression, $.unary_expression, $.cast_expression,
     ),
     _postfix: $ => choice(
-      $._atom, $.bit_pack_expression, $.constructor_expression, ...Object.keys(postfixRules).map(name => $[name]),
+      $._atom, $.bit_pack_expression, $.constructor_expression,
+      $.call_expression, $.index_expression, $.member_expression,
     ),
+    // Reserve ambiguous braces for the body after if, for, and requires
+    // headers. Collection constructors and delimited subexpressions still
+    // allow constructor braces.
     _header_expression: $ => choice($._header_conditional, alias($._header_range_expression, $.range_expression)),
     _header_conditional: $ => choice($._header_infix, alias($._header_conditional_expression, $.conditional_expression)),
     _header_conditional_expression: $ => prec.right(2, conditional($._header_infix, $._header_expression)),
     _header_range_expression: $ => prec.right(1, range($._header_conditional)),
     _header_infix: $ => choice(
-      $._header_postfix, ...Object.keys(operatorRules).map(name => alias($[`_header_${name}`], $[name])),
+      $._header_postfix,
+      alias($._header_binary_expression, $.binary_expression),
+      alias($._header_unary_expression, $.unary_expression),
+      alias($._header_cast_expression, $.cast_expression),
     ),
     _header_postfix: $ => choice(
       $._atom,
       alias($._header_bit_pack_expression, $.bit_pack_expression),
       alias($._header_constructor_expression, $.constructor_expression),
-      ...Object.keys(postfixRules).map(name => alias($[`_header_${name}`], $[name])),
+      alias($._header_call_expression, $.call_expression),
+      alias($._header_index_expression, $.index_expression),
+      alias($._header_member_expression, $.member_expression),
     ),
-    ...Object.fromEntries(Object.entries(operatorRules).flatMap(([name, rule]) => [
-      [name, $ => rule($._infix, $)],
-      [`_header_${name}`, $ => rule($._header_infix, $)],
-    ])),
-    ...Object.fromEntries(Object.entries(postfixRules).flatMap(([name, rule]) => [
-      [name, $ => rule($._postfix, $)],
-      [`_header_${name}`, $ => rule($._header_postfix, $)],
-    ])),
+    binary_expression: $ => binaryExpression($._infix),
+    _header_binary_expression: $ => binaryExpression($._header_infix),
+    unary_expression: $ => unaryExpression($._infix),
+    _header_unary_expression: $ => unaryExpression($._header_infix),
+    cast_expression: $ => castExpression($._infix, $._type),
+    _header_cast_expression: $ => castExpression($._header_infix, $._type),
+    call_expression: $ => callExpression($._postfix, $.argument_list),
+    _header_call_expression: $ => callExpression($._header_postfix, $.argument_list),
+    index_expression: $ => indexExpression($._postfix, $._item),
+    _header_index_expression: $ => indexExpression($._header_postfix, $._item),
+    member_expression: $ => memberExpression($._postfix, $),
+    _header_member_expression: $ => memberExpression($._header_postfix, $),
     _atom: $ => choice(
       $._name, "self", $.specialization_expression, $.selector, $.parenthesized_expression,
       $.integer_literal, $.float_literal, $.string_literal, $.boolean_literal,
