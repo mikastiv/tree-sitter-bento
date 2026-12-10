@@ -111,7 +111,7 @@ export default grammar({
         "import", "module", "using", "with", "requires", "in", "self", "simdgroup", "true",
         "false", "any", "all",
       )),
-      optional($.argument_list),
+      optional($.arguments),
     ),
 
     _type_declaration: $ => choice(
@@ -295,8 +295,8 @@ export default grammar({
     _header_unary_expression: $ => unaryExpression($._header_infix),
     cast_expression: $ => castExpression($._infix, $._type),
     _header_cast_expression: $ => castExpression($._header_infix, $._type),
-    call_expression: $ => callExpression($._postfix, $.argument_list),
-    _header_call_expression: $ => callExpression($._header_postfix, $.argument_list),
+    call_expression: $ => callExpression($._postfix, $.arguments),
+    _header_call_expression: $ => callExpression($._header_postfix, $.arguments),
     index_expression: $ => indexExpression($._postfix, $._item),
     _header_index_expression: $ => indexExpression($._header_postfix, $._item),
     member_expression: $ => memberExpression($._postfix, $),
@@ -311,7 +311,7 @@ export default grammar({
     )),
     selector: $ => seq(".", field("name", choice($._name, $.memory_space))),
     parenthesized_expression: $ => seq("(", $._expression, ")"),
-    argument_list: $ => seq("(", commaList($._item), ")"),
+    arguments: $ => seq("(", commaList($._item), ")"),
     _item: $ => choice($._expression, $.spread_expression),
     spread_expression: $ => seq("...", field("value", $._expression)),
     constructor_expression: $ => prec(14, seq(

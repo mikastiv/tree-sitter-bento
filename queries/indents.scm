@@ -1,5 +1,5 @@
 [
-  (argument_list) @indent
+  (arguments) @indent
   (attributes) @indent
   (bit_pack_expression) @indent
   (bit_pattern) @indent
@@ -21,7 +21,7 @@
 ]
 
 [
-  (argument_list ")" @outdent)
+  (arguments ")" @outdent)
   (destructure_pattern ")" @outdent)
   (instance_arguments ")" @outdent)
   (parameters ")" @outdent)
